@@ -2,161 +2,104 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>3D от первого лица на JS</title>
+    <title>Белый кубик в 3D</title>
     <style>
-        body { margin: 0; overflow: hidden; background-color: #000; }
-        #instructions {
+        body { margin: 0; overflow: hidden; background-color: #111; }
+        #info {
             position: absolute;
-            top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
+            top: 20px; width: 100%;
+            text-align: center;
             color: white;
             font-family: Arial, sans-serif;
-            font-size: 24px;
-            text-align: center;
-            background: rgba(0, 0, 0, 0.7);
-            padding: 20px;
-            border-radius: 10px;
-            cursor: pointer;
+            font-size: 16px;
+            pointer-events: none;
         }
     </style>
 </head>
 <body>
 
-    <div id="instructions">
-        Кликни сюда, чтобы начать игру<br>
-        <span style="font-size: 14px;">Движение: W, A, S, D | Обзор: Мышь | Выход: Esc</span>
-    </div>
+    <div id="info">Используй клавиши <b>W, A, S, D</b> чтобы двигать белый кубик</div>
 
-    <!-- Подключаем Three.js и PointerLockControls через CDN -->
+    <!-- Подключаем Three.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
 
     <script>
-        let camera, scene, renderer, controls;
-        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
-        let prevTime = performance.now();
-        let velocity = new THREE.Vector3();
-        let direction = new THREE.Vector3();
+        // 1. Создаем сцену, камеру и рендерер
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1a1a1a);
 
-        init();
-        animate();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 15, 20);
+        camera.lookAt(0, 0, 0);
 
-        function init() {
-            // 1. Создаем сцену
-            scene = new THREE.Scene();
-            scene.background = new THREE.Color(0x202020);
-            scene.fog = new THREE.Fog(0x202020, 0, 500);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
 
-            // 2. Создаем камеру (глаза игрока)
-            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 1, 1000);
-            camera.position.y = 10; // Рост игрока
+        // 2. Добавляем свет
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
 
-            // 3. Управление от первого лица (мышь)
-            controls = new THREE.PointerLockControls(camera, document.body);
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        directionalLight.position.set(10, 20, 10);
+        scene.add(directionalLight);
 
-            const instructions = document.getElementById('instructions');
-            instructions.addEventListener('click', () => {
-                controls.lock();
-            });
+        // 3. Создаем пол (сетку)
+        const gridHelper = new THREE.GridHelper(50, 50, 0x444444, 0x222222);
+        gridHelper.position.y = 0;
+        scene.add(gridHelper);
 
-            controls.addEventListener('lock', () => {
-                instructions.style.display = 'none';
-            });
+        // 4. Создаем НАШ БЕЛЫЙ КУБИК
+        const geometry = new THREE.BoxGeometry(2, 2, 2);
+        const material = new THREE.MeshStandardMaterial({ color: 0xffffff });
+        const cube = new THREE.Mesh(geometry, material);
+        cube.position.y = 1; // Поднимаем над полом, чтобы центр был снизу
+        scene.add(cube);
 
-            controls.addEventListener('unlock', () => {
-                instructions.style.display = 'block';
-            });
+        // 5. Управление с клавиатуры
+        const keys = { W: false, A: false, S: false, D: false };
 
-            scene.add(controls.getObject());
-
-            // 4. Управление клавиатурой (WASD)
-            const onKeyDown = (event) => {
-                switch (event.code) {
-                    case 'KeyW': moveForward = true; break;
-                    case 'KeyA': moveLeft = true; break;
-                    case 'KeyS': moveBackward = true; break;
-                    case 'KeyD': moveRight = true; break;
-                }
-            };
-
-            const onKeyUp = (event) => {
-                switch (event.code) {
-                    case 'KeyW': moveForward = false; break;
-                    case 'KeyA': moveLeft = false; break;
-                    case 'KeyS': moveBackward = false; break;
-                    case 'KeyD': moveRight = false; break;
-                }
-            };
-
-            document.addEventListener('keydown', onKeyDown);
-            document.addEventListener('keyup', onKeyUp);
-
-            // 5. Освещение
-            const light = new THREE.HemisphereColor = new THREE.HemisphereLight(0xffffff, 0x444444);
-            light.position.set(0, 200, 0);
-            scene.add(light);
-
-            // 6. Создаем пол (землю)
-            const floorGeometry = new THREE.PlaneGeometry(500, 500, 50, 50);
-            floorGeometry.rotateX(-Math.PI / 2);
-            const floorMaterial = new THREE.MeshBasicMaterial({ color: 0x444444, wireframe: true });
-            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
-            scene.add(floor);
-
-            // 7. Создаем разноцветные кубики вокруг, чтобы было на что смотреть
-            const boxGeometry = new THREE.BoxGeometry(20, 20, 20);
-            for (let i = 0; i < 50; i++) {
-                const material = new THREE.MeshBasicMaterial({ 
-                    color: Math.random() * 0xffffff 
-                });
-                const cube = new THREE.Mesh(boxGeometry, material);
-
-                cube.position.x = (Math.random() - 0.5) * 400;
-                cube.position.y = 10;
-                cube.position.z = (Math.random() - 0.5) * 400;
-                scene.add(cube);
+        window.addEventListener('keydown', (e) => {
+            switch(e.code) {
+                case 'KeyW': keys.W = true; break;
+                case 'KeyA': keys.A = true; break;
+                case 'KeyS': keys.S = true; break;
+                case 'KeyD': keys.D = true; break;
             }
+        });
 
-            // 8. Рендерер
-            renderer = new THREE.WebGLRenderer({ antialias: true });
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            document.body.appendChild(renderer.domElement);
+        window.addEventListener('keyup', (e) => {
+            switch(e.code) {
+                case 'KeyW': keys.W = false; break;
+                case 'KeyA': keys.A = false; break;
+                case 'KeyS': keys.S = false; break;
+                case 'KeyD': keys.D = false; break;
+            }
+        });
 
-            window.addEventListener('resize', onWindowResize);
-        }
+        const speed = 0.15;
 
-        function onWindowResize() {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        }
-
-        // 9. Игровой цикл
+        // 6. Игровой цикл (анимация)
         function animate() {
             requestAnimationFrame(animate);
 
-            const time = performance.now();
+            // Двигаем кубик в зависимости от нажатых клавиш
+            if (keys.W) cube.position.z -= speed;
+            if (keys.S) cube.position.z += speed;
+            if (keys.A) cube.position.x -= speed;
+            if (keys.D) cube.position.x += speed;
 
-            if (controls.isLocked === true) {
-                const delta = (time - prevTime) / 1000;
-
-                velocity.x -= velocity.x * 10.0 * delta;
-                velocity.z -= velocity.z * 10.0 * delta;
-
-                direction.z = Number(moveForward) - Number(moveBackward);
-                direction.x = Number(moveRight) - Number(moveLeft);
-                direction.normalize(); // Финальная скорость движения во всех направлениях одинакова
-
-                if (moveForward || moveBackward) velocity.z -= direction.z * 400.0 * delta;
-                if (moveLeft || moveRight) velocity.x -= direction.x * 400.0 * delta;
-
-                controls.moveRight(-velocity.x * delta);
-                controls.moveForward(-velocity.z * delta);
-            }
-
-            prevTime = time;
             renderer.render(scene, camera);
         }
+
+        animate();
+
+        // Автоподгонка при изменении размера окна
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
     </script>
 </body>
 </html>
